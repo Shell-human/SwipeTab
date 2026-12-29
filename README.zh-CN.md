@@ -18,11 +18,7 @@
 
 <br>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/preview-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/preview-light.png">
-  <img src="assets/preview-light.png" alt="Touch-Tab 偏好设置" width="760">
-</picture>
+<img src="assets/preview.png" alt="Touch-Tab — 触控板三指轻扫驱动 macOS 应用切换器与偏好设置" width="820">
 
 </div>
 

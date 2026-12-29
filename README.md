@@ -18,11 +18,7 @@
 
 <br>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/preview-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/preview-light.png">
-  <img src="assets/preview-light.png" alt="Touch-Tab Preferences" width="760">
-</picture>
+<img src="assets/preview.png" alt="Touch-Tab — Three-finger trackpad swipe driving the macOS App Switcher and Preferences" width="820">
 
 </div>
 
