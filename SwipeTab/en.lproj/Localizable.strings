@@ -1,7 +1,7 @@
-/* English localization for Touch-Tab */
+/* English localization for SwipeTab */
 
 "Accessibility Access Required" = "Accessibility Access Required";
-"Please authorize Touch-Tab in System Settings to enable trackpad gesture switching." = "Please authorize Touch-Tab in System Settings to enable trackpad gesture switching.";
+"Please authorize SwipeTab in System Settings to enable trackpad gesture switching." = "Please authorize SwipeTab in System Settings to enable trackpad gesture switching.";
 "Open System Settings" = "Open System Settings";
 "Preferences" = "Preferences";
 "Launch at Login" = "Launch at Login";
@@ -22,6 +22,6 @@
 "No Accessibility Access - Authorize..." = "No Accessibility Access - Authorize...";
 "Preferences..." = "Preferences...";
 "Accessibility Permission Required" = "Accessibility Permission Required";
-"Touch-Tab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings." = "Touch-Tab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings.";
+"SwipeTab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings." = "SwipeTab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings.";
 "Cancel" = "Cancel";
 "Version %@" = "Version %@";

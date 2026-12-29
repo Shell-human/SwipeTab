@@ -35,7 +35,7 @@ struct AboutView: View {
                             Text(NSLocalizedString("Accessibility Access Required", comment: "Warning banner title when AX permission is missing"))
                                 .font(.system(size: 11, weight: .bold))
                         }
-                        Text(NSLocalizedString("Please authorize Touch-Tab in System Settings to enable trackpad gesture switching.", comment: "Warning banner description explaining how to grant permission"))
+                        Text(NSLocalizedString("Please authorize SwipeTab in System Settings to enable trackpad gesture switching.", comment: "Warning banner description explaining how to grant permission"))
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                             .lineLimit(nil)

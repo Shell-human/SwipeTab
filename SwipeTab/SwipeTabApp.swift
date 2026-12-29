@@ -361,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// Reduces idle background memory footprint by ~33% when running silently at login.
 @main
 @MainActor
-enum TouchTabApp {
+enum SwipeTabApp {
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -380,7 +380,7 @@ extension Bundle {
     var displayName: String {
         object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
             ?? object(forInfoDictionaryKey: "CFBundleName") as? String
-            ?? "Touch-Tab"
+            ?? "SwipeTab"
     }
     var version: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 }

@@ -4,7 +4,7 @@ import os
 import ServiceManagement
 
 private let swipeLogger = Logger(
-    subsystem: Bundle.main.bundleIdentifier ?? "shellhuman.TouchTab",
+    subsystem: Bundle.main.bundleIdentifier ?? "shellhuman.SwipeTab",
     category: "SwipeManager"
 )
 
@@ -171,7 +171,7 @@ enum SwipeManager {
             MainActor.assumeIsolated {
                 let alert = NSAlert()
                 alert.messageText = NSLocalizedString("Accessibility Permission Required", comment: "Alert title when event tap creation fails")
-                alert.informativeText = NSLocalizedString("Touch-Tab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings.", comment: "Alert body explaining why AX permission is needed")
+                alert.informativeText = NSLocalizedString("SwipeTab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings.", comment: "Alert body explaining why AX permission is needed")
                 alert.alertStyle = .warning
                 alert.addButton(withTitle: NSLocalizedString("Open System Settings", comment: "Button to open System Settings > Accessibility"))
                 alert.addButton(withTitle: NSLocalizedString("Cancel", comment: "Button to dismiss the alert"))

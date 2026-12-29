@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="Touch-Tab/Assets.xcassets/AppIcon.appiconset/AppIcon_256x256.png" width="96" height="96" alt="Touch-Tab">
+<img src="SwipeTab/Assets.xcassets/AppIcon.appiconset/AppIcon_256x256.png" width="96" height="96" alt="SwipeTab">
 
-<h1>Touch-Tab</h1>
+<h1>SwipeTab</h1>
 
 <p>Switch non-full-screen macOS apps with a three-finger trackpad swipe.</p>
 
 <p>
-  <a href="https://github.com/Shell-human/Touch-Tab/releases/latest"><strong>Download</strong></a>
+  <a href="https://github.com/Shell-human/SwipeTab/releases/latest"><strong>Download</strong></a>
   &nbsp;·&nbsp;
   <a href="README.zh-CN.md">简体中文</a>
   &nbsp;·&nbsp;
@@ -18,7 +18,7 @@
 
 <br>
 
-<img src="assets/preview.png" alt="Touch-Tab — Three-finger trackpad swipe driving the macOS App Switcher and Preferences" width="820">
+<img src="assets/preview.png" alt="SwipeTab — Three-finger trackpad swipe driving the macOS App Switcher and Preferences" width="820">
 
 </div>
 
@@ -26,19 +26,19 @@
 
 ## Overview
 
-Touch-Tab brings fluid three-finger app switching to the macOS trackpad by driving the native `⌘Tab` App Switcher directly from low-level gesture events — without adding a custom HUD, background polling, or feature bloat.
+SwipeTab brings fluid three-finger app switching to the macOS trackpad by driving the native `⌘Tab` App Switcher directly from low-level gesture events — without adding a custom HUD, background polling, or feature bloat.
 
 - **Swipe & Hold** — Swipe left or right with three fingers to switch immediately; keep your fingers resting on the trackpad to hold the native App Switcher open and scrub across apps.
 - **Tunable Gesture Physics** — Fine-tune swipe sensitivity, switcher delay, and frame-rate-independent acceleration that feels consistent across 60Hz and 120Hz ProMotion displays.
 - **Scroll Suppression** — Swallows horizontal three-finger events during switching so underlying windows never scroll by mistake.
-- **Quiet by Design** — Runs silently at login without popping up Preferences, lets you hide the menu bar icon completely, and adapts to English and Simplified Chinese automatically.
+- **Quiet by Design** — Runs silently at login without popping up Preferences, lets you hide the menu bar icon completely, and stays out of your Dock and `⌘Tab` whenever Preferences is closed.
 
 ## Setup
 
-> Requires an **Apple Silicon** Mac running **macOS 14.0 (Sonoma) or later** (built natively against the macOS 27 Golden Gate SDK). For Intel Macs, use the final Universal build at [v2.0](https://github.com/Shell-human/Touch-Tab/releases/tag/v2.0).
+> Requires an **Apple Silicon** Mac running **macOS 14.0 (Sonoma) or later** (built natively against the macOS 27 Golden Gate SDK). For Intel Macs, use the final Universal build at [v2.0](https://github.com/Shell-human/SwipeTab/releases/tag/v2.0).
 
-1. Download **`Touch-Tab.dmg`** from [Releases](https://github.com/Shell-human/Touch-Tab/releases/latest) and drag **Touch-Tab** into **Applications**.
-2. Launch Touch-Tab and grant Accessibility permission in `System Settings → Privacy & Security → Accessibility`.
+1. Download **`SwipeTab.dmg`** from [Releases](https://github.com/Shell-human/SwipeTab/releases/latest) and drag **SwipeTab** into **Applications**.
+2. Launch SwipeTab and grant Accessibility permission in `System Settings → Privacy & Security → Accessibility`.
 3. Adjust any conflicting system three-finger trackpad gestures:
 
 | System Setting | Recommended Value | Why |
@@ -49,8 +49,8 @@ Touch-Tab brings fluid three-finger app switching to the macOS trackpad by drivi
 <details>
 <summary>Upgrading or reopening Preferences when the menu bar icon is hidden</summary>
 
-- **After upgrading**: macOS binds Accessibility grants to an app's code signature. If gestures stop responding after replacing the app, remove the old **Touch-Tab** entry (`−`) in `System Settings → Privacy & Security → Accessibility` and add the new copy (`+`).
-- **Menu bar icon hidden**: Re-open **Touch-Tab** from Applications or Spotlight to bring the Preferences window back.
+- **After upgrading**: macOS binds Accessibility grants to an app's code signature. If gestures stop responding after replacing the app, remove the old **SwipeTab** entry (`−`) in `System Settings → Privacy & Security → Accessibility` and add the new copy (`+`).
+- **Menu bar icon hidden**: Re-open **SwipeTab** from Applications or Spotlight to bring the Preferences window back.
 
 </details>
 
@@ -70,12 +70,12 @@ Built to stay invisible in Activity Monitor while running all day:
 Requires only Apple Command Line Tools (no full Xcode installation needed):
 
 ```bash
-git clone https://github.com/Shell-human/Touch-Tab.git
-cd Touch-Tab
+git clone https://github.com/Shell-human/SwipeTab.git
+cd SwipeTab
 ./build_app.sh
 ```
 
-Artifacts (`Touch-Tab.app`, `Touch-Tab.dmg`, and `Touch-Tab.zip`) are written to `build/`. Override the minimum deployment target with `DEPLOYMENT_TARGET=27.0 ./build_app.sh`.
+Artifacts (`SwipeTab.app`, `SwipeTab.dmg`, and `SwipeTab.zip`) are written to `build/`. Override the minimum deployment target with `DEPLOYMENT_TARGET=27.0 ./build_app.sh`.
 
 ---
 

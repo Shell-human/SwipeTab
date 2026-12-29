@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="Touch-Tab/Assets.xcassets/AppIcon.appiconset/AppIcon_256x256.png" width="96" height="96" alt="Touch-Tab">
+<img src="SwipeTab/Assets.xcassets/AppIcon.appiconset/AppIcon_256x256.png" width="96" height="96" alt="SwipeTab">
 
-<h1>Touch-Tab</h1>
+<h1>SwipeTab</h1>
 
 <p>在 macOS 上通过触控板三指轻扫快速切换非全屏应用。</p>
 
 <p>
-  <a href="https://github.com/Shell-human/Touch-Tab/releases/latest"><strong>下载最新版</strong></a>
+  <a href="https://github.com/Shell-human/SwipeTab/releases/latest"><strong>下载最新版</strong></a>
   &nbsp;·&nbsp;
   <a href="README.md">English</a>
   &nbsp;·&nbsp;
@@ -18,7 +18,7 @@
 
 <br>
 
-<img src="assets/preview.png" alt="Touch-Tab — 触控板三指轻扫驱动 macOS 应用切换器与偏好设置" width="820">
+<img src="assets/preview.png" alt="SwipeTab — 触控板三指轻扫驱动 macOS 应用切换器与偏好设置" width="820">
 
 </div>
 
@@ -26,19 +26,19 @@
 
 ## 简介
 
-Touch-Tab 直接通过底层触控手势驱动 macOS 原生 `⌘Tab` 应用切换器，带来自然顺手的三指切换体验——不造冗余浮窗、不设后台轮询、不堆砌功能。
+SwipeTab 直接通过底层触控手势驱动 macOS 原生 `⌘Tab` 应用切换器，带来自然顺手的三指切换体验——不造冗余浮窗、不设后台轮询、不堆砌功能。
 
 - **轻扫即切，按住选窗** — 三指左右轻扫立即切换应用；轻扫后手指保持触碰可停留并呼出系统 App Switcher 自由滑动选择。
 - **精细手感调校** — 可调轻扫灵敏度、切换延迟与帧率无关的动态加速度，在 60Hz 与 120Hz ProMotion 屏幕上保持一致手感。
 - **防误滚拦截** — 三指水平切换期间拦截底层手势事件，避免后台窗口内容意外滚动。
-- **无感后台常驻** — 登录自启静默运行不弹窗，支持完全隐藏菜单栏图标，内置中/英双语界面。
+- **无感后台常驻** — 登录自启静默运行不弹窗，支持隐藏菜单栏图标，关闭偏好设置后自动从 Dock 和 `⌘Tab` 隐身。
 
 ## 安装与配置
 
-> 需 **Apple Silicon（M 系列芯片）** 及 **macOS 14.0 (Sonoma) 或更高版本**（基于 macOS 27 Golden Gate SDK 原生构建）。Intel Mac 用户请下载最后一个通用架构版本 [v2.0](https://github.com/Shell-human/Touch-Tab/releases/tag/v2.0)。
+> 需 **Apple Silicon（M 系列芯片）** 及 **macOS 14.0 (Sonoma) 或更高版本**（基于 macOS 27 Golden Gate SDK 原生构建）。Intel Mac 用户请下载最后一个通用架构版本 [v2.0](https://github.com/Shell-human/SwipeTab/releases/tag/v2.0)。
 
-1. 前往 [Releases](https://github.com/Shell-human/Touch-Tab/releases/latest) 下载 **`Touch-Tab.dmg`**，将 **Touch-Tab** 拖入 **Applications（应用程序）**。
-2. 首次启动后，前往 `系统设置 → 隐私与安全性 → 辅助功能` 开启 **Touch-Tab** 授权。
+1. 前往 [Releases](https://github.com/Shell-human/SwipeTab/releases/latest) 下载 **`SwipeTab.dmg`**，将 **SwipeTab** 拖入 **Applications（应用程序）**。
+2. 首次启动后，前往 `系统设置 → 隐私与安全性 → 辅助功能` 开启 **SwipeTab** 授权。
 3. 调整可能冲突的系统三指手势：
 
 | 系统设置路径 | 建议配置 | 说明 |
@@ -49,8 +49,8 @@ Touch-Tab 直接通过底层触控手势驱动 macOS 原生 `⌘Tab` 应用切�
 <details>
 <summary>版本升级后手势失效 / 隐藏菜单栏图标后重新打开设置</summary>
 
-- **更新版本后无法触发**：macOS 辅助功能权限绑定应用签名。请在 `系统设置 → 隐私与安全性 → 辅助功能` 中选中旧的 **Touch-Tab** 点击 `−` 移除，再点击 `+` 重新添加新版并开启授权。
-- **已隐藏菜单栏图标**：从「应用程序」文件夹或通过 **Spotlight** 再次运行 Touch-Tab 即可重新打开偏好设置窗口。
+- **更新版本后无法触发**：macOS 辅助功能权限绑定应用签名。请在 `系统设置 → 隐私与安全性 → 辅助功能` 中选中旧的 **SwipeTab** 点击 `−` 移除，再点击 `+` 重新添加新版并开启授权。
+- **已隐藏菜单栏图标**：从「应用程序」文件夹或通过 **Spotlight** 再次运行 SwipeTab 即可重新打开偏好设置窗口。
 
 </details>
 
@@ -70,12 +70,12 @@ Touch-Tab 直接通过底层触控手势驱动 macOS 原生 `⌘Tab` 应用切�
 仅需安装 Apple Command Line Tools（无需完整 Xcode）：
 
 ```bash
-git clone https://github.com/Shell-human/Touch-Tab.git
-cd Touch-Tab
+git clone https://github.com/Shell-human/SwipeTab.git
+cd SwipeTab
 ./build_app.sh
 ```
 
-编译产物（`Touch-Tab.app`、`Touch-Tab.dmg`、`Touch-Tab.zip`）将输出至 `build/` 目录。如需指定最低系统部署版本，可运行 `DEPLOYMENT_TARGET=27.0 ./build_app.sh`。
+编译产物（`SwipeTab.app`、`SwipeTab.dmg`、`SwipeTab.zip`）将输出至 `build/` 目录。如需指定最低系统部署版本，可运行 `DEPLOYMENT_TARGET=27.0 ./build_app.sh`。
 
 ---
 
