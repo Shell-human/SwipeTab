@@ -108,7 +108,7 @@ enum SwipeManager {
     private static let gestureEventTypeRawValue = UInt32(NSEvent.EventType.gesture.rawValue)
 
     // Plain cached settings values to avoid `@Observable` tracking overhead on the 120Hz hot path.
-    private static var accVelXThreshold: Double = DefaultSettings.accVelXThreshold
+    private static var accVelXThreshold: Double = DefaultSettings.baseAccVelXThreshold
     private static var appSwitcherUIDelay: Double = DefaultSettings.appSwitcherUIDelay
     private static var effectiveAccelScale: Double = DefaultSettings.accelSpeedScale * DefaultSettings.gestureAcceleration
 
@@ -123,8 +123,14 @@ enum SwipeManager {
     /// Timestamp of the last processed touch event for frame-rate independent velocity calculations.
     private static var lastEventTimestamp: TimeInterval?
 
-    static func updateSettings(threshold: Double, delay: Double, acceleration: Double) {
-        accVelXThreshold = threshold
+    static func updateSettings(sensitivity: Double, delay: Double, acceleration: Double) {
+        let clamped = min(
+            max(sensitivity, DefaultSettings.swipeSensitivityRange.lowerBound),
+            DefaultSettings.swipeSensitivityRange.upperBound
+        )
+        // Linear symmetric mapping around 1.0x:
+        // 0.2x → 0.081 (slower), 1.0x → 0.045 (exact default), 1.8x → 0.009 (faster)
+        accVelXThreshold = DefaultSettings.baseAccVelXThreshold * (2.0 - clamped)
         appSwitcherUIDelay = delay
         effectiveAccelScale = DefaultSettings.accelSpeedScale * acceleration
     }
@@ -344,12 +350,18 @@ enum SwipeManager {
 // MARK: - Default Settings Constants
 
 enum DefaultSettings {
-    /// Default swipe sensitivity threshold (lower = more sensitive).
-    static let accVelXThreshold: Double = 0.045
-    /// Default debounce delay between consecutive app switches.
+    /// Physical swipe threshold corresponding to 1.0x sensitivity (preserves original default feel).
+    static let baseAccVelXThreshold: Double = 0.045
+    /// Default user-facing swipe sensitivity multiplier (1.0x = baseline; higher = faster trigger).
+    static let swipeSensitivity: Double = 1.0
+    /// Allowed symmetric range for user-facing swipe sensitivity (1.0x dead-center).
+    static let swipeSensitivityRange: ClosedRange<Double> = 0.2...1.8
+    /// Default debounce delay between consecutive app switches (150ms dead-center of 0...300ms).
     static let appSwitcherUIDelay: Double = 0.150
-    /// Default gesture acceleration factor (1.0 = moderate acceleration).
+    /// Default gesture acceleration factor (1.0x dead-center of 0.0...2.0).
     static let gestureAcceleration: Double = 1.0
+    /// Allowed symmetric range for gesture acceleration.
+    static let gestureAccelerationRange: ClosedRange<Double> = 0.0...2.0
     /// Whether the menu bar icon is visible by default.
     static let showMenuBarIcon = true
     /// Scales normalized speed (units/second) into a perceivable acceleration range.
@@ -363,11 +375,11 @@ enum DefaultSettings {
 final class Settings {
     static let shared = Settings()
 
-    /// Minimum accumulated velocity to trigger an app switch. Lower = more sensitive.
-    var accVelXThreshold: Double {
+    /// User-facing swipe sensitivity multiplier (1.0x = default 0.045 threshold; higher = more sensitive).
+    var swipeSensitivity: Double {
         didSet {
-            guard accVelXThreshold != oldValue else { return }
-            UserDefaults.standard.set(accVelXThreshold, forKey: "accVelXThreshold")
+            guard swipeSensitivity != oldValue else { return }
+            UserDefaults.standard.set(swipeSensitivity, forKey: "swipeSensitivity")
             syncToSwipeManager()
         }
     }
@@ -421,26 +433,50 @@ final class Settings {
     }
 
     private init() {
-        // 1. Register defaults first so all keys have a baseline
+        // 1. Run one-time migrations before registering defaults so `object(forKey:)` only sees persisted values.
+        if UserDefaults.standard.object(forKey: "gestureAcceleration") == nil,
+           let oldVal = UserDefaults.standard.object(forKey: "velocityMultiplier") as? Double {
+            let clamped = min(
+                max(oldVal, DefaultSettings.gestureAccelerationRange.lowerBound),
+                DefaultSettings.gestureAccelerationRange.upperBound
+            )
+            UserDefaults.standard.set(clamped, forKey: "gestureAcceleration")
+            UserDefaults.standard.removeObject(forKey: "velocityMultiplier")
+        }
+
+        if UserDefaults.standard.object(forKey: "swipeSensitivity") == nil,
+           let oldThreshold = UserDefaults.standard.object(forKey: "accVelXThreshold") as? Double,
+           oldThreshold > 0 {
+            let raw = 2.0 - (oldThreshold / DefaultSettings.baseAccVelXThreshold)
+            let rounded = (raw * 10.0).rounded() / 10.0
+            let clamped = min(
+                max(rounded, DefaultSettings.swipeSensitivityRange.lowerBound),
+                DefaultSettings.swipeSensitivityRange.upperBound
+            )
+            UserDefaults.standard.set(clamped, forKey: "swipeSensitivity")
+            UserDefaults.standard.removeObject(forKey: "accVelXThreshold")
+        }
+
+        // 2. Register defaults so all keys have a clean baseline
         UserDefaults.standard.register(defaults: [
-            "accVelXThreshold": DefaultSettings.accVelXThreshold,
+            "swipeSensitivity": DefaultSettings.swipeSensitivity,
             "appSwitcherUIDelay": DefaultSettings.appSwitcherUIDelay,
             "gestureAcceleration": DefaultSettings.gestureAcceleration,
             "showMenuBarIcon": DefaultSettings.showMenuBarIcon
         ])
 
-        // 2. One-time migration: velocityMultiplier → gestureAcceleration
-        if UserDefaults.standard.object(forKey: "gestureAcceleration") == nil,
-           let oldVal = UserDefaults.standard.object(forKey: "velocityMultiplier") as? Double {
-            let clamped = min(max(oldVal, 0.0), 5.0)
-            UserDefaults.standard.set(clamped, forKey: "gestureAcceleration")
-            UserDefaults.standard.removeObject(forKey: "velocityMultiplier")
-        }
-
-        // 3. Load persisted values
-        self.accVelXThreshold = UserDefaults.standard.double(forKey: "accVelXThreshold")
+        // 3. Load persisted values (clamped to current slider ranges)
+        let savedSens = UserDefaults.standard.double(forKey: "swipeSensitivity")
+        self.swipeSensitivity = min(
+            max(savedSens, DefaultSettings.swipeSensitivityRange.lowerBound),
+            DefaultSettings.swipeSensitivityRange.upperBound
+        )
         self.appSwitcherUIDelay = UserDefaults.standard.double(forKey: "appSwitcherUIDelay")
-        self.gestureAcceleration = UserDefaults.standard.double(forKey: "gestureAcceleration")
+        let savedAccel = UserDefaults.standard.double(forKey: "gestureAcceleration")
+        self.gestureAcceleration = min(
+            max(savedAccel, DefaultSettings.gestureAccelerationRange.lowerBound),
+            DefaultSettings.gestureAccelerationRange.upperBound
+        )
         self.showMenuBarIcon = UserDefaults.standard.bool(forKey: "showMenuBarIcon")
         self.isLaunchAtLoginEnabled = SMAppService.mainApp.status == .enabled
 
@@ -449,14 +485,14 @@ final class Settings {
 
     func syncToSwipeManager() {
         SwipeManager.updateSettings(
-            threshold: accVelXThreshold,
+            sensitivity: swipeSensitivity,
             delay: appSwitcherUIDelay,
             acceleration: gestureAcceleration
         )
     }
 
     func resetToDefaults() {
-        accVelXThreshold = DefaultSettings.accVelXThreshold
+        swipeSensitivity = DefaultSettings.swipeSensitivity
         appSwitcherUIDelay = DefaultSettings.appSwitcherUIDelay
         gestureAcceleration = DefaultSettings.gestureAcceleration
         showMenuBarIcon = DefaultSettings.showMenuBarIcon

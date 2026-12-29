@@ -72,24 +72,24 @@ struct AboutView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(NSLocalizedString("Swipe Sensitivity", comment: "Slider label for swipe trigger threshold"))
+                            Text(NSLocalizedString("Swipe Sensitivity", comment: "Slider label for swipe trigger sensitivity"))
                                 .font(.system(size: 12))
                             Spacer()
-                            Text(String(format: "%.3f", settings.accVelXThreshold))
+                            Text(String(format: "%.1fx", settings.swipeSensitivity))
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         }
                         Slider(
-                            value: $settings.accVelXThreshold,
-                            in: 0.01...0.08,
-                            step: 0.005
+                            value: $settings.swipeSensitivity,
+                            in: DefaultSettings.swipeSensitivityRange,
+                            step: 0.1
                         )
                         HStack {
-                            Text(NSLocalizedString("Faster (0.01)", comment: "Slider min label: lower threshold = faster trigger"))
+                            Text(NSLocalizedString("Slower (0.2x)", comment: "Slider min label: lower sensitivity = slower trigger"))
                                 .font(.system(size: 9))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(NSLocalizedString("Slower (0.08)", comment: "Slider max label: higher threshold = slower trigger"))
+                            Text(NSLocalizedString("Faster (1.8x)", comment: "Slider max label: higher sensitivity = faster trigger"))
                                 .font(.system(size: 9))
                                 .foregroundStyle(.secondary)
                         }
@@ -133,15 +133,15 @@ struct AboutView: View {
                         }
                         Slider(
                             value: $settings.gestureAcceleration,
-                            in: 0.0...5.0,
-                            step: 0.5
+                            in: DefaultSettings.gestureAccelerationRange,
+                            step: 0.2
                         )
                         HStack {
                             Text(NSLocalizedString("Linear (0.0x)", comment: "Slider min label: no acceleration"))
                                 .font(.system(size: 9))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text(NSLocalizedString("Maximum (5.0x)", comment: "Slider max label: maximum acceleration"))
+                            Text(NSLocalizedString("Maximum (2.0x)", comment: "Slider max label: maximum acceleration"))
                                 .font(.system(size: 9))
                                 .foregroundStyle(.secondary)
                         }

@@ -7,14 +7,14 @@
 "Launch at Login" = "Launch at Login";
 "Show Icon in Menu Bar" = "Show Icon in Menu Bar";
 "Swipe Sensitivity" = "Swipe Sensitivity";
-"Faster (0.01)" = "Faster (0.01)";
-"Slower (0.08)" = "Slower (0.08)";
+"Slower (0.2x)" = "Slower (0.2x)";
+"Faster (1.8x)" = "Faster (1.8x)";
 "Switching Delay" = "Switching Delay";
 "Instant (0ms)" = "Instant (0ms)";
 "Slower (300ms)" = "Slower (300ms)";
 "Gesture Acceleration" = "Gesture Acceleration";
 "Linear (0.0x)" = "Linear (0.0x)";
-"Maximum (5.0x)" = "Maximum (5.0x)";
+"Maximum (2.0x)" = "Maximum (2.0x)";
 "Reset to Defaults" = "Reset to Defaults";
 "Quit" = "Quit";
 

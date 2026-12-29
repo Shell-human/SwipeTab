@@ -7,14 +7,14 @@
 "Launch at Login" = "开机自启动";
 "Show Icon in Menu Bar" = "在菜单栏显示图标";
 "Swipe Sensitivity" = "手势灵敏度";
-"Faster (0.01)" = "更快 (0.01)";
-"Slower (0.08)" = "更慢 (0.08)";
+"Slower (0.2x)" = "更慢 (0.2x)";
+"Faster (1.8x)" = "更快 (1.8x)";
 "Switching Delay" = "切换延迟";
 "Instant (0ms)" = "即时 (0ms)";
 "Slower (300ms)" = "更慢 (300ms)";
 "Gesture Acceleration" = "手势加速度";
 "Linear (0.0x)" = "无加速度 (0.0x)";
-"Maximum (5.0x)" = "最大 (5.0x)";
+"Maximum (2.0x)" = "最大 (2.0x)";
 "Reset to Defaults" = "恢复默认值";
 "Quit" = "退出";
 
