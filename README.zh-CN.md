@@ -37,7 +37,12 @@ SwipeTab 直接通过底层触控手势驱动 macOS 原生 `⌘Tab` 应用切换
 
 > 需 **Apple Silicon（M 系列芯片）** 及 **macOS 14.0 (Sonoma) 或更高版本**（基于 macOS 27 Golden Gate SDK 原生构建）。Intel Mac 用户请下载最后一个通用架构版本 [v2.0](https://github.com/Shell-human/SwipeTab/releases/tag/v2.0)。
 
-1. 前往 [Releases](https://github.com/Shell-human/SwipeTab/releases/latest) 下载 **`SwipeTab.dmg`**，将 **SwipeTab** 拖入 **Applications（应用程序）**。
+1. 通过 **Homebrew** 安装（或前往 [Releases](https://github.com/Shell-human/SwipeTab/releases/latest) 下载 **`SwipeTab.dmg`** 并拖入 **Applications（应用程序）**）：
+
+   ```bash
+   brew install --cask shell-human/tap/swipetab
+   ```
+
 2. 首次启动后，前往 `系统设置 → 隐私与安全性 → 辅助功能` 开启 **SwipeTab** 授权。
 3. 调整可能冲突的系统三指手势：
 

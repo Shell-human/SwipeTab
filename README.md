@@ -37,7 +37,12 @@ SwipeTab brings fluid three-finger app switching to the macOS trackpad by drivin
 
 > Requires an **Apple Silicon** Mac running **macOS 14.0 (Sonoma) or later** (built natively against the macOS 27 Golden Gate SDK). For Intel Macs, use the final Universal build at [v2.0](https://github.com/Shell-human/SwipeTab/releases/tag/v2.0).
 
-1. Download **`SwipeTab.dmg`** from [Releases](https://github.com/Shell-human/SwipeTab/releases/latest) and drag **SwipeTab** into **Applications**.
+1. Install via **Homebrew** (or download **`SwipeTab.dmg`** from [Releases](https://github.com/Shell-human/SwipeTab/releases/latest) and drag **SwipeTab** into **Applications**):
+
+   ```bash
+   brew install --cask shell-human/tap/swipetab
+   ```
+
 2. Launch SwipeTab and grant Accessibility permission in `System Settings → Privacy & Security → Accessibility`.
 3. Adjust any conflicting system three-finger trackpad gestures:
 
