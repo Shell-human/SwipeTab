@@ -50,28 +50,53 @@ final class AppState {
 
 /// Manages a single Preferences window instance, creating it lazily and cleaning up on close.
 /// SwiftUI's runtime is only initialized when this window is first opened.
+/// Temporarily promotes the app to `.regular` while the window is open (visible in Dock & Cmd+Tab),
+/// then returns to `.accessory` (silent background agent) once closed.
 @MainActor
 final class PreferencesWindowController: NSObject, NSWindowDelegate {
     static let shared = PreferencesWindowController()
     private var window: NSWindow?
 
     func show() {
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
         if window == nil {
             let controller = NSHostingController(rootView: AboutView())
             let w = NSWindow(contentViewController: controller)
             w.styleMask = [.closable, .titled]
             w.title = ""
             w.isReleasedWhenClosed = false
+            w.collectionBehavior.insert(.moveToActiveSpace)
             w.delegate = self
+            w.center()
             self.window = w
         }
-        window?.center()
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        guard let window else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
+
+        // When triggered from a right-click NSStatusItem menu or transitioning from
+        // `.accessory` to `.regular`, macOS may restore the previously active app as menu
+        // tracking tears down; re-assert focus on the next runloop turn if needed.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let window = self?.window, window.isVisible else { return }
+                if !NSApp.isActive || !window.isKeyWindow {
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.orderFrontRegardless()
+                    window.makeKeyAndOrderFront(nil)
+                }
+            }
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
         window = nil
+        if NSApp.activationPolicy() != .accessory {
+            NSApp.setActivationPolicy(.accessory)
+        }
     }
 }
 
@@ -82,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBarItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setupMainMenu()
         AppState.shared.requestPermission {
             SwipeManager.start()
         }
@@ -94,6 +120,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !isLaunchedAsLoginItem {
             openPreferences()
         }
+    }
+
+    /// Minimal menu bar for when the Preferences window promotes the app to `.regular` policy,
+    /// enabling standard ⌘W (close window) and ⌘Q (quit) keyboard shortcuts.
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        let quitItem = NSMenuItem(
+            title: NSLocalizedString("Quit", comment: "Menu bar item to quit the application"),
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        )
+        appMenu.addItem(quitItem)
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
     }
 
     private var isLaunchedAsLoginItem: Bool {
