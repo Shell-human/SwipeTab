@@ -1,10 +1,31 @@
 import Cocoa
 import Observation
+import os
 import ServiceManagement
+
+private let swipeLogger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "shellhuman.TouchTab",
+    category: "SwipeManager"
+)
+
+// MARK: - Accessibility Settings Helper
+
+@MainActor
+enum AccessibilitySettings {
+    private static let privacyURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+    )
+
+    static func open() {
+        guard let url = privacyURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+}
 
 // MARK: - App Switcher (Keyboard Event Emitter)
 
 /// Emits synthetic Cmd+Tab / Cmd+Shift+Tab keyboard events to drive the macOS App Switcher.
+@MainActor
 enum AppSwitcher {
     private static let keyboardEventSource = CGEventSource(stateID: .hidSystemState)
     private static let tabKey: CGKeyCode = 0x30
@@ -28,9 +49,51 @@ enum AppSwitcher {
     }
 
     private static func postKeyEvent(key: CGKeyCode, down: Bool, flags: CGEventFlags = []) {
-        let event = CGEvent(keyboardEventSource: keyboardEventSource, virtualKey: key, keyDown: down)
-        event?.flags = flags
-        event?.post(tap: .cghidEventTap)
+        guard let event = CGEvent(keyboardEventSource: keyboardEventSource, virtualKey: key, keyDown: down) else {
+            return
+        }
+        event.flags = flags
+        event.post(tap: .cghidEventTap)
+    }
+}
+
+// MARK: - Inline 3-Touch Position Cache
+
+/// Fixed-capacity inline storage for up to 3 active trackpad touches.
+/// Eliminates heap-allocated Dictionary storage, `AnyHashable` boxing, and dynamic casts on the 120Hz event hot path.
+private struct TouchPositionCache {
+    private struct Entry {
+        var id: any NSCopying & NSObjectProtocol
+        var x: Double
+        var y: Double
+    }
+
+    private var e0: Entry?
+    private var e1: Entry?
+    private var e2: Entry?
+
+    mutating func removeAll() {
+        e0 = nil
+        e1 = nil
+        e2 = nil
+    }
+
+    func position(for identity: any NSCopying & NSObjectProtocol) -> (x: Double, y: Double)? {
+        if let e = e0, e.id.isEqual(identity) { return (e.x, e.y) }
+        if let e = e1, e.id.isEqual(identity) { return (e.x, e.y) }
+        if let e = e2, e.id.isEqual(identity) { return (e.x, e.y) }
+        return nil
+    }
+
+    mutating func append(id: any NSCopying & NSObjectProtocol, x: Double, y: Double) {
+        let entry = Entry(id: id, x: x, y: y)
+        if e0 == nil {
+            e0 = entry
+        } else if e1 == nil {
+            e1 = entry
+        } else if e2 == nil {
+            e2 = entry
+        }
     }
 }
 
@@ -38,91 +101,121 @@ enum AppSwitcher {
 
 /// Intercepts 3-finger trackpad gestures via a CGEvent tap and translates them into App Switcher commands.
 ///
-/// **Threading model**: The event tap callback runs on the same thread as the RunLoop it's attached to.
-/// `start()` is called from the main thread (during application startup or when accessibility permission is granted),
-/// so all callbacks execute on the main thread.
+/// **Threading model**: The event tap RunLoop source is attached explicitly to `CFRunLoopGetMain()`,
+/// so all callbacks execute on the main thread and satisfy `@MainActor` isolation.
+@MainActor
 enum SwipeManager {
-    /// Minimum accumulated velocity before a swipe triggers an app switch.
-    private static var accVelXThreshold: Double { Settings.shared.accVelXThreshold }
-    /// Minimum time interval between consecutive app switches (debounce).
-    private static var appSwitcherUIDelay: Double { Settings.shared.appSwitcherUIDelay }
+    private static let gestureEventTypeRawValue = UInt32(NSEvent.EventType.gesture.rawValue)
 
-    private static var eventTap: CFMachPort? = nil
+    // Plain cached settings values to avoid `@Observable` tracking overhead on the 120Hz hot path.
+    private static var accVelXThreshold: Double = DefaultSettings.accVelXThreshold
+    private static var appSwitcherUIDelay: Double = DefaultSettings.appSwitcherUIDelay
+    private static var effectiveAccelScale: Double = DefaultSettings.accelSpeedScale * DefaultSettings.gestureAcceleration
+
+    private static var eventTap: CFMachPort?
     /// Running sum of horizontal velocity, reset after each threshold crossing or finger-count change.
     private static var accVelX: Double = 0
-    private static var prevTouchPositions: [AnyHashable: NSPoint] = [:]
-    /// Timestamp of the first threshold crossing in the current gesture sequence.
-    private static var startTime: Date? = nil
+    private static var prevTouches = TouchPositionCache()
+    /// Whether any 3-finger tracking state is currently populated.
+    private static var isTracking = false
+    /// Monotonic event timestamp of the first threshold crossing in the current gesture sequence.
+    private static var startTime: TimeInterval?
     /// Timestamp of the last processed touch event for frame-rate independent velocity calculations.
-    private static var lastEventTimestamp: TimeInterval? = nil
+    private static var lastEventTimestamp: TimeInterval?
+
+    static func updateSettings(threshold: Double, delay: Double, acceleration: Double) {
+        accVelXThreshold = threshold
+        appSwitcherUIDelay = delay
+        effectiveAccelScale = DefaultSettings.accelSpeedScale * acceleration
+    }
 
     static func start() {
         guard eventTap == nil else {
-            debugPrint("SwipeManager is already started")
+            swipeLogger.debug("SwipeManager is already started")
             return
         }
-        debugPrint("SwipeManager start")
+        Settings.shared.syncToSwipeManager()
+        swipeLogger.debug("SwipeManager starting")
         eventTap = CGEvent.tapCreate(
             tap: .cghidEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: NSEvent.EventTypeMask.gesture.rawValue,
             callback: { _, type, cgEvent, _ in
-                SwipeManager.eventHandler(type, cgEvent: cgEvent)
+                let swallow = MainActor.assumeIsolated {
+                    SwipeManager.shouldSwallowEvent(type, cgEvent: cgEvent)
+                }
+                return swallow ? nil : Unmanaged.passUnretained(cgEvent)
             },
             userInfo: nil
         )
         guard let eventTap else {
-            debugPrint("SwipeManager couldn't create event tap")
+            swipeLogger.error("SwipeManager couldn't create event tap")
             showAccessibilityAlert()
             return
         }
-        
+
         let runLoopSource = CFMachPortCreateRunLoopSource(nil, eventTap, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: eventTap, enable: true)
     }
-    
+
     private static func showAccessibilityAlert() {
         DispatchQueue.main.async {
-            let alert = NSAlert()
-            alert.messageText = NSLocalizedString("Accessibility Permission Required", comment: "Alert title when event tap creation fails")
-            alert.informativeText = NSLocalizedString("Touch-Tab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings.", comment: "Alert body explaining why AX permission is needed")
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: NSLocalizedString("Open System Settings", comment: "Button to open System Settings > Accessibility"))
-            alert.addButton(withTitle: NSLocalizedString("Cancel", comment: "Button to dismiss the alert"))
-            
-            let response = alert.runModal()
-            if response == .alertFirstButtonReturn {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                    NSWorkspace.shared.open(url)
+            MainActor.assumeIsolated {
+                let alert = NSAlert()
+                alert.messageText = NSLocalizedString("Accessibility Permission Required", comment: "Alert title when event tap creation fails")
+                alert.informativeText = NSLocalizedString("Touch-Tab needs Accessibility permission to detect trackpad gestures. Please authorize it in System Settings.", comment: "Alert body explaining why AX permission is needed")
+                alert.alertStyle = .warning
+                alert.addButton(withTitle: NSLocalizedString("Open System Settings", comment: "Button to open System Settings > Accessibility"))
+                alert.addButton(withTitle: NSLocalizedString("Cancel", comment: "Button to dismiss the alert"))
+
+                if alert.runModal() == .alertFirstButtonReturn {
+                    AccessibilitySettings.open()
                 }
             }
         }
     }
 
-    private static func eventHandler(_ eventType: CGEventType, cgEvent: CGEvent) -> Unmanaged<CGEvent>? {
-        var swallow = false
-        if eventType.rawValue == NSEvent.EventType.gesture.rawValue, let nsEvent = NSEvent(cgEvent: cgEvent) {
-            swallow = touchEventHandler(nsEvent)
-        } else if eventType == .tapDisabledByUserInput || eventType == .tapDisabledByTimeout {
-            debugPrint("SwipeManager tap disabled", eventType.rawValue)
+    private static func shouldSwallowEvent(_ eventType: CGEventType, cgEvent: CGEvent) -> Bool {
+        if eventType.rawValue == gestureEventTypeRawValue {
+            return autoreleasepool {
+                guard let nsEvent = NSEvent(cgEvent: cgEvent) else { return false }
+                return touchEventHandler(nsEvent)
+            }
+        }
+
+        if eventType == .tapDisabledByUserInput || eventType == .tapDisabledByTimeout {
+            swipeLogger.notice("SwipeManager tap disabled (type=\(eventType.rawValue)); re-enabling")
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
             }
         }
-        return swallow ? nil : Unmanaged.passUnretained(cgEvent)
+        return false
     }
-    
+
     private static func touchEventHandler(_ nsEvent: NSEvent) -> Bool {
         let touches = nsEvent.allTouches()
-        guard !touches.isEmpty else { return false }
-        
-        let touchesCount = touches.allSatisfy({ $0.phase == .ended }) ? 0 : touches.count
+        let count = touches.count
+        guard count > 0 else { return false }
+
+        // Fast path: 99%+ of trackpad gesture events (1/2/4-finger scroll, pinch, spaces)
+        // arrive while idle — skip phase scanning and state resets entirely.
+        if count != 3 && startTime == nil && !isTracking {
+            return false
+        }
+
+        let allInactive = touches.allSatisfy { touch in
+            let phase = touch.phase
+            return phase == .ended || phase == .cancelled
+        }
+        let touchesCount = allInactive ? 0 : count
 
         switch touchesCount {
         case 2:
-            clearEventState()
+            if isTracking {
+                clearEventState()
+            }
             return false
         case 3:
             return processThreeFingers(touches: touches, eventTimestamp: nsEvent.timestamp)
@@ -133,11 +226,10 @@ enum SwipeManager {
     }
 
     private static func processThreeFingers(touches: Set<NSTouch>, eventTimestamp: TimeInterval) -> Bool {
-        guard let velX = horizontalSwipeVelocity(touches: touches) else {
-            updateTouchPositions(touches: touches)
+        isTracking = true
+        guard let velX = horizontalSwipeVelocityAndUpdate(touches: touches) else {
             return false
         }
-        updateTouchPositions(touches: touches)
 
         // Calculate time delta since the last event to achieve frame-rate independence.
         let dt: Double
@@ -149,22 +241,20 @@ enum SwipeManager {
         lastEventTimestamp = eventTimestamp
 
         // Calculate speed in normalized coordinate units per second (independent of frame rate).
-        let speed = Double(abs(velX)) / dt
-        let accelFactor = Settings.shared.gestureAcceleration
-        let dynamicMultiplier = 1.0 + (speed * DefaultSettings.accelSpeedScale * accelFactor)
-        accVelX += Double(velX) * dynamicMultiplier
+        let speed = abs(velX) / dt
+        let dynamicMultiplier = 1.0 + (speed * effectiveAccelScale)
+        accVelX += velX * dynamicMultiplier
         if abs(accVelX) < accVelXThreshold {
             return true
         }
 
-        if startTime == nil {
-            startTime = Date()
-        } else if let t = startTime {
-            let interval = -t.timeIntervalSinceNow
-            if interval < appSwitcherUIDelay {
+        if let initialTime = startTime {
+            if eventTimestamp - initialTime < appSwitcherUIDelay {
                 resetAccumulator()
                 return true
             }
+        } else {
+            startTime = eventTimestamp
         }
 
         startOrContinueGesture()
@@ -173,7 +263,12 @@ enum SwipeManager {
     }
 
     private static func processOtherFingers() {
-        guard startTime != nil else { return }
+        guard startTime != nil else {
+            if isTracking {
+                clearEventState()
+            }
+            return
+        }
         endGesture()
         clearEventState()
         startTime = nil
@@ -188,8 +283,9 @@ enum SwipeManager {
     /// detect an in-progress gesture and release the Cmd key (3→2→0 finger path).
     private static func clearEventState() {
         accVelX = 0
-        prevTouchPositions.removeAll()
+        prevTouches.removeAll()
         lastEventTimestamp = nil
+        isTracking = false
     }
 
     private static func startOrContinueGesture() {
@@ -206,51 +302,42 @@ enum SwipeManager {
 
     // MARK: Touch Velocity Calculation
 
-    /// Records the current position of each active touch for velocity calculation on the next frame.
-    private static func updateTouchPositions(touches: Set<NSTouch>) {
-        for touch in touches {
-            let key = touch.identity as! AnyHashable
-            if touch.phase == .ended {
-                prevTouchPositions.removeValue(forKey: key)
-            } else {
-                prevTouchPositions[key] = touch.normalizedPosition
-            }
-        }
-    }
-
-    /// Computes the average horizontal swipe velocity across all touches.
+    /// Computes average horizontal swipe velocity and updates cached touch positions in a single pass.
     /// Returns `nil` if fingers are moving in different directions or if vertical movement dominates.
-    private static func horizontalSwipeVelocity(touches: Set<NSTouch>) -> Float? {
+    private static func horizontalSwipeVelocityAndUpdate(touches: Set<NSTouch>) -> Double? {
         var allRight = true
         var allLeft = true
-        var sumVelX: Float = 0
-        var sumVelY: Float = 0
-        
+        var sumVelX: Double = 0
+        var sumVelY: Double = 0
+        var nextTouches = TouchPositionCache()
+
         for touch in touches {
-            let (velX, velY) = touchVelocity(touch)
-            allRight = allRight && velX >= 0
-            allLeft = allLeft && velX <= 0
-            sumVelX += velX
-            sumVelY += velY
+            let id = touch.identity
+            let position = touch.normalizedPosition
+            let x = Double(position.x)
+            let y = Double(position.y)
+
+            if let prev = prevTouches.position(for: id) {
+                let velX = x - prev.x
+                let velY = y - prev.y
+                if velX < 0 { allRight = false }
+                if velX > 0 { allLeft = false }
+                sumVelX += velX
+                sumVelY += velY
+            }
+
+            let phase = touch.phase
+            if phase != .ended && phase != .cancelled {
+                nextTouches.append(id: id, x: x, y: y)
+            }
         }
-        
+
+        prevTouches = nextTouches
+
         guard allRight || allLeft else { return nil }
+        guard abs(sumVelX) > abs(sumVelY) else { return nil }
 
-        let velX = sumVelX / Float(touches.count)
-        let velY = sumVelY / Float(touches.count)
-        guard abs(velX) > abs(velY) else { return nil }
-
-        return velX
-    }
-    
-    /// Returns the per-frame velocity delta for a single touch by comparing against its previous position.
-    private static func touchVelocity(_ touch: NSTouch) -> (Float, Float) {
-        let key = touch.identity as! AnyHashable
-        guard let prevPosition = prevTouchPositions[key] else {
-            return (0, 0)
-        }
-        let position = touch.normalizedPosition
-        return (Float(position.x - prevPosition.x), Float(position.y - prevPosition.y))
+        return sumVelX / Double(touches.count)
     }
 }
 
@@ -271,23 +358,36 @@ enum DefaultSettings {
 
 // MARK: - Persisted Settings
 
+@MainActor
 @Observable
-class Settings {
+final class Settings {
     static let shared = Settings()
 
     /// Minimum accumulated velocity to trigger an app switch. Lower = more sensitive.
     var accVelXThreshold: Double {
-        didSet { UserDefaults.standard.set(accVelXThreshold, forKey: "accVelXThreshold") }
+        didSet {
+            guard accVelXThreshold != oldValue else { return }
+            UserDefaults.standard.set(accVelXThreshold, forKey: "accVelXThreshold")
+            syncToSwipeManager()
+        }
     }
 
     /// Debounce interval (seconds) between consecutive app switches.
     var appSwitcherUIDelay: Double {
-        didSet { UserDefaults.standard.set(appSwitcherUIDelay, forKey: "appSwitcherUIDelay") }
+        didSet {
+            guard appSwitcherUIDelay != oldValue else { return }
+            UserDefaults.standard.set(appSwitcherUIDelay, forKey: "appSwitcherUIDelay")
+            syncToSwipeManager()
+        }
     }
 
     /// Multiplier for dynamic gesture acceleration (0 = linear, higher = more aggressive).
     var gestureAcceleration: Double {
-        didSet { UserDefaults.standard.set(gestureAcceleration, forKey: "gestureAcceleration") }
+        didSet {
+            guard gestureAcceleration != oldValue else { return }
+            UserDefaults.standard.set(gestureAcceleration, forKey: "gestureAcceleration")
+            syncToSwipeManager()
+        }
     }
 
     /// Whether the app should launch automatically at login.
@@ -302,7 +402,7 @@ class Settings {
                     if service.status == .enabled { try service.unregister() }
                 }
             } catch {
-                debugPrint("Failed to set launch status: \(error)")
+                swipeLogger.error("Failed to set launch status: \(error.localizedDescription)")
                 // Sync back to the actual system state without re-triggering didSet.
                 let actual = service.status == .enabled
                 if actual != isLaunchAtLoginEnabled {
@@ -314,7 +414,10 @@ class Settings {
 
     /// Whether the status bar icon is visible.
     var showMenuBarIcon: Bool {
-        didSet { UserDefaults.standard.set(showMenuBarIcon, forKey: "showMenuBarIcon") }
+        didSet {
+            guard showMenuBarIcon != oldValue else { return }
+            UserDefaults.standard.set(showMenuBarIcon, forKey: "showMenuBarIcon")
+        }
     }
 
     private init() {
@@ -340,6 +443,16 @@ class Settings {
         self.gestureAcceleration = UserDefaults.standard.double(forKey: "gestureAcceleration")
         self.showMenuBarIcon = UserDefaults.standard.bool(forKey: "showMenuBarIcon")
         self.isLaunchAtLoginEnabled = SMAppService.mainApp.status == .enabled
+
+        syncToSwipeManager()
+    }
+
+    func syncToSwipeManager() {
+        SwipeManager.updateSettings(
+            threshold: accVelXThreshold,
+            delay: appSwitcherUIDelay,
+            acceleration: gestureAcceleration
+        )
     }
 
     func resetToDefaults() {
